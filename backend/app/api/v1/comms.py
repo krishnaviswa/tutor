@@ -4,14 +4,14 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.deps import current_principal, ports_dep, require_roles
 from app.db import get_db
-from app.models.tables import Announcement, Cohort, Doubt, Student, Workspace
+from app.models.tables import Announcement, Cohort, Doubt, Workspace
 from app.ports.mocks import MockPorts
 from app.services.auth import Principal
 from app.services import doubts as doubts_svc
 from app.services import messages as messages_svc
 from app.services import notify, timeline
 from app.services.internal_v2 import meta_of, put_meta, sla_hours
-from app.services.scope import student_for_principal
+from app.services.scope import active_cohort_ids, student_for_principal, students_in_audience
 
 router = APIRouter()
 
@@ -188,6 +188,10 @@ def list_announcements(
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     rows = db.query(Announcement).filter(Announcement.workspace_id == principal.workspace_id).all()
+    if principal.role == "student":
+        st = student_for_principal(db, principal)
+        own = active_cohort_ids(db, principal.workspace_id, st.id)
+        rows = [r for r in rows if not r.cohort_id or r.cohort_id in own]
     return [
         {
             "id": r.id,
@@ -227,8 +231,7 @@ def create_announcement(
     db.flush()
     put_meta(row, scheduled_at=body.scheduled_at, channels=body.channels or ["in_app"])
     note = f"Announcement: {row.title}"
-    students = db.query(Student).filter(Student.workspace_id == principal.workspace_id).all()
-    for st in students:
+    for st in students_in_audience(db, principal.workspace_id, row.cohort_id):
         timeline.append(db, principal.workspace_id, st.id, "announcement", note, principal.user_id)
     notify.dispatch_after_timeline(db, ports, principal.workspace_id, note, _wa(db, principal.workspace_id))
     return {"id": row.id, "title": row.title, "body": row.body, "scheduled_at": body.scheduled_at, "channels": body.channels or ["in_app"]}
