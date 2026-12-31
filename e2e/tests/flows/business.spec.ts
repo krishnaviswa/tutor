@@ -77,21 +77,35 @@ test.describe("@flow Enrollment, schedule, attendance, payment, admin", () => {
     await page.goto(routes.billing);
     await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
     await page.getByLabel("Student").selectOption({ label: env.studentDisplayName });
+    const created = page.waitForResponse(
+      (res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/v1/invoices",
+    );
     await page.getByRole("button", { name: "Issue invoice" }).click();
     await expect(page.getByText("Invoice created.")).toBeVisible();
+    const { id } = (await (await created).json()) as { id: string };
+    // The screens print INV-<last four of the id>, and RCT-<same four> once paid.
+    const code = id.slice(-4).toUpperCase();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByRole("heading", { name: "Choose a door" })).toBeVisible();
 
     await loginViaStudentOtp(page, "student");
     await page.goto(routes.payments);
     await expect(page.getByRole("heading", { name: "Tuition Fees, Lesson Pack & Receipts" })).toBeVisible();
+    // The seed leaves an earlier invoice open, so act on the new one only. It is either the
+    // "due" card or a row of the history card.
     const pay = page.getByRole("button", { name: /^Pay / });
-    await expect(pay.first()).toBeVisible();
+    const invoice = page
+      .locator(".list__i, .card:not(:has(.list__i))")
+      .filter({ hasText: `INV-${code}` })
+      .filter({ has: pay });
+    await expect(invoice).toHaveCount(1);
     await expect(page.getByText("Payment Consequence Preview")).toBeVisible();
-    await pay.first().click();
+    const open = await pay.count();
+    await invoice.getByRole("button", { name: /^Pay / }).click();
+    const receipt = page.locator(".list__i").filter({ hasText: `Receipt RCT-${code}` });
+    await expect(receipt.getByText("Paid", { exact: true })).toBeVisible();
+    await expect(pay).toHaveCount(open - 1);
     await expect(appAlerts(page)).toHaveCount(0);
-    await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
-    await expect(pay).toHaveCount(0);
   });
 
   test("owner saves a new student enquiry", async ({ page }) => {
