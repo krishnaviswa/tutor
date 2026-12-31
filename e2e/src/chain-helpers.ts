@@ -224,6 +224,48 @@ export async function declineFromDashboard(student: Page) {
   await expect(student.getByText("Marked as unwell."), "the student should be able to decline from their home screen").toBeVisible();
 }
 
+/** Puts one learner on a new class's roll, which starts empty (Pre-Class Setup does this). */
+export async function putOnRoll(teacher: Page, sessionId: string, learnerId: string) {
+  const res = await apiSend(teacher, "patch", `/api/v1/sessions/${sessionId}`, { student_ids: [learnerId] });
+  expect(res.ok(), "the teacher should be able to choose who is in the class").toBe(true);
+}
+
+/** Ink pixels on the class whiteboard, as this person's screen shows it. */
+export function inkOn(page: Page): Promise<number> {
+  return page.getByLabel("Class whiteboard").evaluate((node) => {
+    const canvas = node as HTMLCanvasElement;
+    if (!canvas.width || !canvas.height) return 0;
+    const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let painted = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) painted += 1;
+    return painted;
+  });
+}
+
+/** Draws one pen line across the whiteboard and saves it. */
+export async function drawAndSave(teacher: Page) {
+  const board = teacher.getByLabel("Class whiteboard");
+  await board.scrollIntoViewIfNeeded();
+  const box = (await board.boundingBox())!;
+  await teacher.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3);
+  await teacher.mouse.down();
+  await teacher.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6, { steps: 12 });
+  await teacher.mouse.up();
+  await teacher.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(teacher.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+}
+
+/** Marks the learner attended and the teacher present on the Record screen, and saves. */
+export async function saveClassRecord(teacher: Page, sessionId: string, notes: string) {
+  await teacher.goto(`${routes.record}?session=${sessionId}`);
+  const learner = teacher.locator(".list__i").filter({ hasText: env.studentDisplayName });
+  await learner.getByRole("button", { name: "Attended", exact: true }).click();
+  await teacher.locator(".list__i").filter({ hasText: "Lead Teacher" }).getByRole("button", { name: "Present" }).click();
+  await teacher.getByRole("textbox", { name: /^Class Summary/ }).fill(notes);
+  await teacher.getByRole("button", { name: "Save Class Record" }).click();
+  await expect(teacher.getByText(/^Saved · Published to [1-9]\d* student feeds?$/)).toBeVisible();
+}
+
 /** Opens the shell bell and returns its popup. The popup re-renders on each inbox poll. */
 export async function openBell(page: Page) {
   const bell = page.getByRole("button", { name: /unread$/ }).first();

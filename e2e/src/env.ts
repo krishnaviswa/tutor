@@ -102,5 +102,9 @@ export const routes = {
   profile: "/app/faculty/profile",
   reports: "/app/faculty/reports",
   practicePlay: "/app/student/practice-play",
+  join: "/app/student/join",
+  sessionPre: "/app/faculty/session-pre",
+  liveTeacher: "/app/faculty/live-teacher",
+  liveStudent: "/app/student/live-student",
   operator: "/operator",
 } as const;
