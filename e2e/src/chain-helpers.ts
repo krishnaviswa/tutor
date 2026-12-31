@@ -89,6 +89,33 @@ export async function payInvoice(student: Page, code: string) {
   await expect(payButton(student, code)).toHaveCount(0);
 }
 
+/** A POST or PATCH sent with the page's own session, for set-up and for calls a screen does not offer. */
+export async function apiSend(page: Page, method: "post" | "patch", path: string, data: unknown) {
+  return page.context().request[method](`${env.apiBase}${path}`, { headers: { "X-TutorOS-Cookie": "1" }, data });
+}
+
+export async function apiGet(page: Page, path: string) {
+  return page.context().request.get(`${env.apiBase}${path}`);
+}
+
+/** The learner's own student id. */
+export async function studentId(student: Page): Promise<string> {
+  const res = await apiGet(student, "/api/v1/me/dashboard");
+  expect(res.ok(), "the student dashboard should load").toBe(true);
+  return ((await res.json()) as { student_id: string }).student_id;
+}
+
+/** A class the learner is in, and a new empty class they are not in. */
+export async function classesFor(teacher: Page, learnerId: string, otherName: string) {
+  const list = await apiGet(teacher, "/api/v1/cohorts");
+  const rows = (await list.json()) as { id: string; name: string; student_ids: string[] }[];
+  const own = rows.find((c) => c.student_ids.includes(learnerId));
+  expect(own, "the seeded learner should be in a class").toBeTruthy();
+  const made = await apiSend(teacher, "post", "/api/v1/cohorts", { name: otherName });
+  expect(made.ok(), "a new class should be accepted").toBe(true);
+  return { own: own!, other: (await made.json()) as { id: string; name: string } };
+}
+
 /** Opens the shell bell and returns its popup. The popup re-renders on each inbox poll. */
 export async function openBell(page: Page) {
   const bell = page.getByRole("button", { name: /unread$/ }).first();
