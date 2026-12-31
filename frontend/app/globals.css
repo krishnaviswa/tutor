@@ -1099,6 +1099,22 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Phones: one row cannot hold the title and the header controls, so they take a second row.
+   The ::after box is the line break; `order` puts the controls below it. */
+@media (max-width: 560px) {
+  .shell-head,
+  .crumbstrip { flex-wrap: wrap; row-gap: 4px; }
+  .shell-head::after,
+  .crumbstrip::after { content: ""; order: 1; flex-basis: 100%; }
+  .shell-head > .shell-controls,
+  .shell-head > .signout,
+  .crumbstrip > .crumb,
+  .crumbstrip > .shell-controls,
+  .crumbstrip > .signout { order: 2; }
+  .shell-head .place { flex: 1 1 0; flex-wrap: wrap; }
+  .crumbstrip .place { flex: 1 1 0; }
+  .crumbstrip > .crumb { flex: 1 1 0; }
+}
 .appbar {
   display: flex;
   align-items: flex-end;

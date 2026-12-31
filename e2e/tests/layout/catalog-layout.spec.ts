@@ -9,7 +9,7 @@ import { auditLayout } from "../../src/layout";
  * excluded routes in chain-map.json. Each route is opened as the role its catalog bucket
  * names (admin → owner, faculty → teacher, parent → parent, student → student). Public
  * sign-in screens and pages not in the catalog are opened signed out.
- * Report-only unless LAYOUT_STRICT=1.
+ * Any finding fails the page; LAYOUT_STRICT=0 only reports.
  */
 
 const REPO = path.join(__dirname, "..", "..", "..");

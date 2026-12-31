@@ -229,7 +229,7 @@ function auditInPage(maxPerPass: number): { findings: RawFinding[]; total: numbe
 /**
  * Audits the current page at phone, tablet, and desktop widths, then restores the viewport.
  * Findings are added as `layout` annotations (read by the summary reporter) and attached as JSON.
- * With LAYOUT_STRICT=1 any finding fails the test; otherwise the check only reports.
+ * Any finding fails the test. With LAYOUT_STRICT=0 the check only reports.
  */
 export async function auditLayout(page: Page, testInfo: TestInfo, label?: string): Promise<LayoutFinding[]> {
   const original = page.viewportSize();
@@ -252,7 +252,7 @@ export async function auditLayout(page: Page, testInfo: TestInfo, label?: string
       contentType: "application/json",
     });
   }
-  if (process.env.LAYOUT_STRICT === "1" && all.length) {
+  if (process.env.LAYOUT_STRICT !== "0" && all.length) {
     const lines = all.map((f) => `${f.width}px ${f.kind}: ${f.a}${f.b ? ` ⟂ ${f.b}` : ""}${f.detail ? ` (${f.detail})` : ""}`);
     throw new Error(`Layout findings on ${pageLabel}:\n${lines.join("\n")}`);
   }

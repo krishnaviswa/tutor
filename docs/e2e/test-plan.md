@@ -150,13 +150,13 @@ No Playwright global setup seed. The API’s existing `seed_all` is the fixture.
 
 ## Chain suite (added 2026-11-08)
 
-Workflow chains are listed in `e2e/chain-map.json`: 36 same-role (S01–S36) and 19 cross-role (X01–X19), with the files each touches and any known product gap. Built so far (11 of 55): **S01** (student sign-in, wrong code, reload, sign-out, re-login), **S02** (student magic link: unknown email, wrong role, own email, reload, sign-out), **S04** (owner password gate: wrong password and unknown username give the same sentence, another role is told so, owner opens the console), **S05** (a dead session cookie puts the learner back at the gate and is cleared; the API answers 401, not a server error; not covered: a token that has expired by its own clock), **S25** (assistant and student are stopped at the owner console and the teacher-only Doubts and Records pages, the assistant's menu has no Doubts or Records, an owner-only API answers 403), **S03** (staff wrong code, a role the person does not hold, sign-in and sign-out for teacher, assistant, owner), **S26** (owner enquiry: empty, saved, reused phone refused), **X02** (teacher cancels a 1-on-1), **X03** (teacher starts a class), **X08** (teacher answers a doubt; student sees the notice and the answer), **X12** (owner enrols a student; teacher finds them on the roster). X02, X03 and X08 check the student's and parent's bells in their own browsers without a reload. **X07** (student asks a doubt; teacher is told) is built and marked as a known gap: the product writes no in-app notice for the teacher yet, so the test is expected to fail and the job summary shows "known gap".
+Workflow chains are listed in `e2e/chain-map.json`: 36 same-role (S01–S36) and 19 cross-role (X01–X19), with the files each touches and any known product gap. All 55 are built. Each spec’s header comment says what it covers. 18 of them (S11, S12, S16, S17, S28, S29, S35, S36, X01, X04, X05, X06, X09, X10, X13, X14, X15, X18) stop at a product gap recorded as `knownGap` in the map.
 
 | Project | What | Notes |
 |---|---|---|
 | `setup` | Signs each role in once through `student-login` / `staff-login` | Saves `e2e/.auth/<role>.json` (gitignored) |
 | `chains` | One test per chain id | Cross-role chains open one browser context per role. No retries. |
-| `layout` | Every page route at 375 / 768 / 1280 px | Horizontal scroll, overlapping controls or text, clipped text, controls off screen. Report-only unless `LAYOUT_STRICT=1`. `detector.spec.ts` proves the detector fails on a broken page. |
+| `layout` | Every page route at 375 / 768 / 1280 px | Horizontal scroll, overlapping controls or text, clipped text, controls off screen. Any finding fails; `LAYOUT_STRICT=0` only reports. `detector.spec.ts` proves the detector fails on a broken page. |
 | `chromium` | The smoke + flow suite above | Unchanged |
 
 Route guard: with `E2E_ROUTE_GUARD=1` (suite `all` or `layout-only`), every `frontend/app/**/page.tsx` route except `/operator` must be opened by some test, or the run fails.
