@@ -224,6 +224,43 @@ export async function declineFromDashboard(student: Page) {
   await expect(student.getByText("Marked as unwell."), "the student should be able to decline from their home screen").toBeVisible();
 }
 
+/** A two-choice question of this run's own; `right` is the correct choice. */
+export async function makeQuestion(teacher: Page, stem: string) {
+  const right = `right ${stem}`;
+  const wrong = `wrong ${stem}`;
+  const res = await apiSend(teacher, "post", "/api/v1/questions", { stem, choices: [wrong, right], answer: right });
+  expect(res.ok(), "the teacher should be able to add a question").toBe(true);
+  return { id: ((await res.json()) as { id: string }).id, right, wrong };
+}
+
+/** A practice set (`practice-sets`) or a test (`tests`) holding these questions. */
+export async function makeSet(teacher: Page, kind: "practice-sets" | "tests", title: string, questionIds: string[]) {
+  const res = await apiSend(teacher, "post", `/api/v1/${kind}`, { title, question_ids: questionIds });
+  expect(res.ok(), `the teacher should be able to create ${kind}`).toBe(true);
+  return ((await res.json()) as { id: string }).id;
+}
+
+/** Answers a one-question practice set on the Practice screen and submits it. */
+export async function submitPractice(student: Page, title: string, choice: string) {
+  await student.goto(routes.practicePlay);
+  await student.getByRole("button", { name: new RegExp(escapeRe(title)) }).click();
+  await student.getByRole("button", { name: new RegExp(escapeRe(choice)) }).click();
+  await student.getByRole("button", { name: "Submit Practice Set" }).click();
+  await expect(student).toHaveURL(/practice-result\?attempt=/);
+}
+
+/** Grades one submission on the Grade screen and returns once it is saved. */
+export async function gradeSubmission(teacher: Page, assignment: string, who: RegExp, grade: string, feedback: string) {
+  await teacher.goto(routes.assignGrade);
+  await teacher.getByRole("combobox", { name: /^Assignment/ }).selectOption({ label: assignment });
+  await teacher.locator(".grid.g2 > div").first().getByRole("button", { name: who }).click();
+  await teacher.getByRole("combobox", { name: /^Grade/ }).selectOption(grade);
+  await teacher.getByRole("textbox", { name: /^Feedback/ }).fill(feedback);
+  const posted = teacher.waitForResponse((r) => r.request().method() === "POST" && /\/grade$/.test(new URL(r.url()).pathname));
+  await teacher.getByRole("button", { name: "Return to student" }).click();
+  expect((await posted).ok(), "the grade should be accepted").toBe(true);
+}
+
 /** Puts one learner on a new class's roll, which starts empty (Pre-Class Setup does this). */
 export async function putOnRoll(teacher: Page, sessionId: string, learnerId: string) {
   const res = await apiSend(teacher, "patch", `/api/v1/sessions/${sessionId}`, { student_ids: [learnerId] });
