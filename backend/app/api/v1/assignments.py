@@ -49,7 +49,7 @@ def _asg_out(row: Assignment) -> dict:
 
 @router.get("/assignments")
 def list_assignments(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     rows = db.query(Assignment).filter(Assignment.workspace_id == principal.workspace_id).all()
@@ -59,7 +59,7 @@ def list_assignments(
 @router.post("/assignments")
 def create_assignment(
     body: AssignmentIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     row = Assignment(
@@ -78,7 +78,7 @@ def create_assignment(
 @router.get("/assignments/{assignment_id}/submissions")
 def list_submissions(
     assignment_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     asg = (
@@ -112,7 +112,7 @@ def list_submissions(
 def grade_submission(
     assignment_id: str,
     body: GradeIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):

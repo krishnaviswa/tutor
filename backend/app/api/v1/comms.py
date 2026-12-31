@@ -54,7 +54,7 @@ def _wa(db: Session, workspace_id: str) -> bool:
 
 @router.get("/doubts")
 def list_mine(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("student")),
 ):
     st = student_for_principal(db, principal)
@@ -80,7 +80,7 @@ def list_mine(
 @router.post("/doubts")
 def create_doubt(
     body: DoubtIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("student")),
 ):
@@ -101,7 +101,7 @@ def create_doubt(
 
 @router.get("/doubts/queue")
 def doubt_queue(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     rows = db.query(Doubt).filter(Doubt.workspace_id == principal.workspace_id).all()
@@ -128,7 +128,7 @@ def doubt_queue(
 def patch_doubt(
     doubt_id: str,
     body: DoubtPatch,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
@@ -152,14 +152,14 @@ def patch_doubt(
 def doubt_notice(
     doubt_id: str,
     body: NoticeIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("student")),
 ):
     return doubts_svc.notice(db, principal, doubt_id, body.action)
 
 
 @router.get("/threads")
-def list_threads(db: Session = Depends(get_db), principal: Principal = Depends(current_principal)):
+def list_threads(db: Session = Depends(get_db, scope="function"), principal: Principal = Depends(current_principal)):
     return messages_svc.list_threads(db, principal)
 
 
@@ -167,7 +167,7 @@ def list_threads(db: Session = Depends(get_db), principal: Principal = Depends(c
 def post_message(
     thread_id: str,
     body: MessageIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(current_principal),
 ):
     return messages_svc.post_message(
@@ -183,7 +183,7 @@ def post_message(
 
 @router.get("/announcements")
 def list_announcements(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     rows = db.query(Announcement).filter(Announcement.workspace_id == principal.workspace_id).all()
@@ -203,7 +203,7 @@ def list_announcements(
 @router.post("/announcements")
 def create_announcement(
     body: AnnounceIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):

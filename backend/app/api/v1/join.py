@@ -19,7 +19,7 @@ def _by_token(db: Session, token: str) -> ScheduledSession:
 
 
 @router.get("/join/{token}")
-def get_join(token: str, db: Session = Depends(get_db)):
+def get_join(token: str, db: Session = Depends(get_db, scope="function")):
     s = _by_token(db, token)
     ws = db.get(Workspace, s.workspace_id)
     return {
@@ -35,7 +35,7 @@ def get_join(token: str, db: Session = Depends(get_db)):
 @router.post("/join/{token}/enter")
 def enter_join(
     token: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(current_principal),
 ):
     if principal.role != "student":

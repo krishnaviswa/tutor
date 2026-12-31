@@ -67,7 +67,7 @@ def _rows(db: Session, workspace_id: str, user_id: str) -> list[StaffAvailabilit
 
 @router.get("/staff")
 def list_staff(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     rows = (
@@ -85,7 +85,7 @@ def list_staff(
 @router.get("/availability")
 def get_availability(
     teacher_id: str | None = Query(default=None),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     target = teacher_id or principal.user_id
@@ -105,7 +105,7 @@ def get_availability(
 def put_availability(
     user_id: str,
     body: AvailabilityIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     if user_id != principal.user_id and principal.role != "owner":

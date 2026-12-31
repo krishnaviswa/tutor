@@ -67,7 +67,7 @@ def _out(ws: Workspace) -> dict:
 @router.post("/workspaces")
 def create_workspace(
     body: WorkspaceIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     slug = normalize_slug(body.slug)
@@ -89,7 +89,7 @@ def create_workspace(
 
 
 @router.get("/workspaces/current")
-def get_current(principal: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def get_current(principal: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     ws = db.get(Workspace, principal.workspace_id)
     if not ws:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace")
@@ -99,7 +99,7 @@ def get_current(principal: Principal = Depends(current_principal), db: Session =
 @router.patch("/workspaces/current")
 def patch_current(
     body: WorkspacePatch,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     ws = db.get(Workspace, principal.workspace_id)
@@ -139,7 +139,7 @@ def patch_current(
 @router.patch("/workspaces/current/branding")
 def patch_branding(
     body: BrandingIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     ws = db.get(Workspace, principal.workspace_id)

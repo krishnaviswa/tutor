@@ -44,7 +44,7 @@ def _out(row: ContentItem, db: Session | None = None, *, lesson: bool = False) -
 
 @router.get("/content")
 def list_content(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     rows = db.query(ContentItem).filter(ContentItem.workspace_id == principal.workspace_id).all()
@@ -54,7 +54,7 @@ def list_content(
 @router.post("/content")
 def create_content(
     body: ContentIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
@@ -106,7 +106,7 @@ def create_content(
 @router.get("/content/{content_id}")
 def get_content(
     content_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     row = (
@@ -122,7 +122,7 @@ def get_content(
 @router.get("/content/{content_id}/slides")
 def content_slides(
     content_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     row = (

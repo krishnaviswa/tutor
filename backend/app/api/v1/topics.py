@@ -13,7 +13,7 @@ router = APIRouter()
 
 @router.get("/topics")
 def list_topics(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student", "parent")),
 ):
     rows = (

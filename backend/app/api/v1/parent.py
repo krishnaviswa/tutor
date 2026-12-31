@@ -22,7 +22,7 @@ class LinkIn(BaseModel):
 @router.post("/parent-links")
 def create_link(
     body: LinkIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     st = (
@@ -43,7 +43,7 @@ def create_link(
 @router.post("/parent-links/{token}/accept")
 def accept_link(
     token: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("parent")),
 ):
     link = (
@@ -61,7 +61,7 @@ def accept_link(
 
 @router.get("/parent/home")
 def parent_home(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("parent")),
 ):
     return parent_home_payload(db, principal)
