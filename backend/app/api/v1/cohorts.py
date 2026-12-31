@@ -67,7 +67,7 @@ def _out(c: Cohort, db: Session) -> dict:
 
 @router.get("/cohorts")
 def list_cohorts(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     rows = db.query(Cohort).filter(Cohort.workspace_id == principal.workspace_id).all()
@@ -77,7 +77,7 @@ def list_cohorts(
 @router.post("/cohorts")
 def create_cohort(
     body: CohortIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     c = Cohort(workspace_id=principal.workspace_id, name=body.name, meta={"invite_token": new_id()})
@@ -90,7 +90,7 @@ def create_cohort(
 def patch_cohort(
     cohort_id: str,
     body: CohortPatch,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     c = (
@@ -131,7 +131,7 @@ def patch_cohort(
 @router.get("/cohorts/{cohort_id}/messages")
 def list_cohort_messages(
     cohort_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     return chat.list_messages(db, principal, cohort_id)
@@ -141,7 +141,7 @@ def list_cohort_messages(
 def post_cohort_message(
     cohort_id: str,
     body: CohortMessageIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     return chat.post_message(db, principal, cohort_id, body.body, body.attachment)
@@ -152,7 +152,7 @@ def link_plan(
     cohort_id: str,
     student_id: str,
     body: PlanLinkIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = billing.link_enrollment_plan(db, principal.workspace_id, cohort_id, student_id, body.plan_id)
@@ -163,7 +163,7 @@ def link_plan(
 def cancel_enrollment(
     cohort_id: str,
     student_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = billing.cancel_enrollment(db, principal.workspace_id, principal.user_id, cohort_id, student_id)

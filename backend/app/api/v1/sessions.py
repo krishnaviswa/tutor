@@ -97,7 +97,7 @@ def list_sessions(
     teacher_id: str | None = Query(default=None),
     dt_from: datetime | None = Query(default=None, alias="from"),
     dt_to: datetime | None = Query(default=None, alias="to"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     rows = sessions_svc.list_sessions(
@@ -122,7 +122,7 @@ def list_sessions(
 @router.post("/sessions")
 def create_session(
     body: SessionIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     if bool(body.cohort_id) == bool(body.student_id):
@@ -184,7 +184,7 @@ def create_session(
 @router.get("/sessions/{session_id}")
 def get_session(
     session_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     s = _get(db, principal.workspace_id, session_id)
@@ -197,7 +197,7 @@ def get_session(
 def patch_session(
     session_id: str,
     body: SessionPatch,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
@@ -250,7 +250,7 @@ def patch_session(
 @router.get("/sessions/{session_id}/board")
 def get_board(
     session_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     s = _get(db, principal.workspace_id, session_id)
@@ -262,7 +262,7 @@ def get_board(
 def put_board(
     session_id: str,
     body: BoardIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
@@ -286,7 +286,7 @@ def put_board(
 def student_change(
     session_id: str,
     body: StudentChangeIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("student")),
 ):
@@ -313,7 +313,7 @@ def student_change(
 def place_library(
     session_id: str,
     body: PlaceLibraryIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher", "student")),
 ):
@@ -324,7 +324,7 @@ def place_library(
 @router.post("/sessions/{session_id}/start")
 def start_session(
     session_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     s = _get(db, principal.workspace_id, session_id)
@@ -335,7 +335,7 @@ def start_session(
 @router.get("/sessions/{session_id}/record")
 def get_record(
     session_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     s = _get(db, principal.workspace_id, session_id)
@@ -363,7 +363,7 @@ def patch_record(
     session_id: str,
     body: RecordPatch,
     request: Request,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
@@ -413,7 +413,7 @@ def _chosen_video_url(raw: bytes) -> str:
 async def video_link(
     session_id: str,
     request: Request,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
@@ -432,7 +432,7 @@ async def video_link(
 @router.get("/sessions/{session_id}/live")
 def live(
     session_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(current_principal),
 ):
     s = _get(db, principal.workspace_id, session_id)
@@ -457,7 +457,7 @@ def live(
 def engagement(
     session_id: str,
     body: EngagementIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher", "student")),
 ):
@@ -488,7 +488,7 @@ def engagement(
 @router.get("/sessions/{session_id}/video")
 def session_video(
     session_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     s = _get(db, principal.workspace_id, session_id)

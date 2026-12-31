@@ -60,7 +60,7 @@ def _add_student(db: Session, workspace_id: str, body: StudentIn) -> tuple[Stude
 
 @router.get("/students")
 def list_students(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     rows = db.query(Student).filter(Student.workspace_id == principal.workspace_id).all()
@@ -71,7 +71,7 @@ def list_students(
 @router.post("/students")
 def create_student(
     body: StudentIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     created, joined_at = _add_student(db, principal.workspace_id, body)
@@ -81,7 +81,7 @@ def create_student(
 @router.post("/students/import")
 def import_students(
     body: ImportIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     created = []
@@ -96,7 +96,7 @@ def student_timeline(
     student_id: str,
     event_type: str | None = Query(default=None),
     export: int = Query(default=0),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student", "parent")),
 ):
     from app.models.tables import ParentLink, TimelineEvent

@@ -65,7 +65,7 @@ def _score(db: Session, workspace_id: str, question_ids: list[str], answers: dic
 
 @router.get("/questions")
 def list_questions(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     rows = db.query(Question).filter(Question.workspace_id == principal.workspace_id).all()
@@ -75,7 +75,7 @@ def list_questions(
 @router.post("/questions")
 def create_question(
     body: QuestionIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     if body.topic_id:
@@ -102,7 +102,7 @@ def create_question(
 
 @router.get("/practice-sets")
 def list_sets(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "student")),
 ):
     rows = db.query(PracticeSet).filter(PracticeSet.workspace_id == principal.workspace_id).all()
@@ -115,7 +115,7 @@ def list_sets(
 @router.post("/practice-sets")
 def create_set(
     body: PracticeSetIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     qids = body.question_ids
@@ -136,7 +136,7 @@ def create_set(
 @router.get("/practice-sets/{set_id}/play")
 def play_set(
     set_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("student")),
 ):
     row = (
@@ -163,7 +163,7 @@ def play_set(
 def attempt_set(
     set_id: str,
     body: AttemptIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("student")),
 ):
@@ -200,7 +200,7 @@ def attempt_set(
 @router.get("/attempts/{attempt_id}")
 def get_attempt(
     attempt_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(current_principal),
 ):
     att = (

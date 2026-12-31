@@ -1,9 +1,8 @@
 """Sign-in writes must be committed before the reply goes out.
 
-FastAPI 0.118+ runs get_db's commit after the response is sent, so a client that calls the
-next endpoint at once (verify right after start, or any call with the new token) can miss
-the row. The routes commit themselves; this test swaps get_db for one that never commits,
-so any commit seen here came from the route.
+A client calls the next endpoint at once (verify right after start, or any call with the
+new token). The routes commit themselves; this test swaps get_db for one that never
+commits, so any commit seen here came from the route.
 """
 
 import pytest

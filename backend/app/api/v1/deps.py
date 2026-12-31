@@ -53,7 +53,7 @@ def ports_dep(request: Request):
 
 def current_principal(
     request: Request,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     authorization: Annotated[str | None, Header()] = None,
 ) -> Principal:
     token = ""

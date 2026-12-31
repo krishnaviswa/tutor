@@ -33,7 +33,7 @@ def _session(db: Session, workspace_id: str, session_id: str) -> ScheduledSessio
 def handoff_session(
     session_id: str,
     body: HandoffIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     row = _session(db, principal.workspace_id, session_id)
@@ -44,7 +44,7 @@ def handoff_session(
 @router.post("/sessions/{session_id}/handoff/revert")
 def revert_handoff(
     session_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     row = _session(db, principal.workspace_id, session_id)

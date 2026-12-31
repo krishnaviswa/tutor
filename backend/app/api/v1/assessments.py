@@ -51,7 +51,7 @@ def _test_out(row: Test) -> dict:
 @router.post("/tests")
 def create_test(
     body: TestIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     row = Test(
@@ -69,7 +69,7 @@ def create_test(
 
 @router.get("/tests")
 def list_tests(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "student")),
 ):
     rows = db.query(Test).filter(Test.workspace_id == principal.workspace_id).all()
@@ -79,7 +79,7 @@ def list_tests(
 @router.get("/tests/{test_id}/run")
 def run_test(
     test_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("student")),
 ):
     row = db.query(Test).filter(Test.id == test_id, Test.workspace_id == principal.workspace_id).first()
@@ -115,7 +115,7 @@ def run_test(
 def submit_test(
     test_id: str,
     body: SubmitIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("student")),
 ):
@@ -150,7 +150,7 @@ def submit_test(
 @router.get("/analysis/{cohort_id}")
 def analysis(
     cohort_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     student_ids = [
@@ -181,7 +181,7 @@ def analysis(
 def analysis_action(
     finding_id: str,
     body: AnalysisActionIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     if not (body.action or "").strip():

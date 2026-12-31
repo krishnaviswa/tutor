@@ -35,7 +35,7 @@ class ModulesIn(BaseModel):
 
 @router.get("/owner/faculty-access")
 def faculty_access(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     rows = (
@@ -67,7 +67,7 @@ def faculty_access(
 def put_faculty_access(
     user_id: str,
     body: ModulesIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     modules = set_staff_modules(db, principal.workspace_id, user_id, body.modules)
@@ -76,7 +76,7 @@ def put_faculty_access(
 
 @router.get("/owner/console")
 def owner_console(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     body = owner_density_console(db, principal)
@@ -87,7 +87,7 @@ def owner_console(
 
 @router.get("/usage")
 def usage(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     return {"meters": quota_svc.snapshot(db, principal.workspace_id)}
@@ -95,7 +95,7 @@ def usage(
 
 @router.get("/billing/subscription")
 def subscription(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     meters = quota_svc.snapshot(db, principal.workspace_id)
@@ -108,7 +108,7 @@ def subscription(
 @router.post("/billing/subscription/tier")
 def change_tier(
     body: TierIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = billing.change_tier(db, principal.workspace_id, principal.user_id, body.tier)
@@ -117,7 +117,7 @@ def change_tier(
 
 @router.post("/billing/subscription/cancel")
 def cancel_subscription(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = billing.cancel_subscription(db, principal.workspace_id, principal.user_id)
@@ -126,7 +126,7 @@ def cancel_subscription(
 
 @router.post("/billing/subscription/pause")
 def pause_subscription(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = billing.pause_subscription(db, principal.workspace_id, principal.user_id)
@@ -135,7 +135,7 @@ def pause_subscription(
 
 @router.post("/billing/subscription/resume")
 def resume_subscription(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = billing.resume_subscription(db, principal.workspace_id, principal.user_id)
@@ -144,7 +144,7 @@ def resume_subscription(
 
 @router.post("/billing/renewals")
 def run_renewals(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     return billing.run_renewals(db, principal.workspace_id, principal.user_id)
@@ -153,7 +153,7 @@ def run_renewals(
 @router.patch("/billing/quotas")
 def patch_quotas(
     body: QuotaPatch,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     m = quota_svc.meter_row(db, principal.workspace_id, body.meter_key)
@@ -176,7 +176,7 @@ def patch_quotas(
 @router.post("/billing/whatsapp-pause")
 def whatsapp_pause(
     body: PauseIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     ws = db.get(Workspace, principal.workspace_id)
