@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect } from "./chains";
-import { env } from "./env";
+import { env, routes } from "./env";
 
 /** Shared steps for chain specs. Selectors follow the screens' own labels. */
 
@@ -23,6 +23,70 @@ export async function hasSessionCookie(page: Page): Promise<boolean> {
 /** A phone number no earlier run has used. */
 export function uniquePhone(): string {
   return `+9198${String(Date.now()).slice(-8)}`;
+}
+
+/** Rupee amount as the screens print it. */
+export function inr(rupees: number) {
+  return `₹${rupees.toLocaleString("en-IN")}`;
+}
+
+/** An amount no other invoice in the run is likely to share. */
+export function uniqueRupees(): number {
+  return 1000 + Math.floor(Math.random() * 8000);
+}
+
+export type Issued = { id: string; code: string; receipt: string; studentId: string };
+
+/** The owner issues a custom-amount invoice to the seeded learner from the Billing screen. */
+export async function issueInvoice(owner: Page, rupees: number): Promise<Issued> {
+  await owner.goto(routes.billing);
+  await expect(owner.getByRole("heading", { name: "Billing", exact: true })).toBeVisible();
+  await owner.getByRole("combobox", { name: /^Student\b/ }).selectOption({ label: env.studentDisplayName });
+  await owner.getByRole("checkbox", { name: /Automatically calculate/ }).uncheck();
+  await owner.getByRole("combobox", { name: /^Fee amount/ }).selectOption("custom");
+  await owner.getByRole("spinbutton", { name: /Custom amount/ }).fill(String(rupees));
+  const posted = owner.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/invoices",
+  );
+  await owner.getByRole("button", { name: "Issue invoice" }).click();
+  const res = await posted;
+  expect(res.ok(), "the invoice should be accepted").toBe(true);
+  const row = (await res.json()) as { id: string; student_id: string };
+  const tail = row.id.slice(-4).toUpperCase();
+  return { id: row.id, code: `INV-${tail}`, receipt: `RCT-${tail}`, studentId: row.student_id };
+}
+
+export type InvoiceState = {
+  status: string;
+  amount_cents: number;
+  events: { event_type: string; amount_cents: number }[];
+};
+
+/** The invoice as the API holds it, read with the page's own session. */
+export async function invoiceState(page: Page, id: string): Promise<InvoiceState> {
+  const res = await page.context().request.get(`${env.apiBase}/api/v1/invoices/${id}`);
+  expect(res.ok(), `invoice ${id} should be readable, got ${res.status()}`).toBe(true);
+  return (await res.json()) as InvoiceState;
+}
+
+/** The Pay button for one invoice, whether it is the "due" card or a later row. */
+export function payButton(page: Page, code: string) {
+  return page
+    .locator(".list__i, .card:not(:has(.list__i))")
+    .filter({ hasText: code })
+    .getByRole("button", { name: /^Pay / });
+}
+
+/** The learner opens Payments and pays one invoice; returns once the checkout is accepted. */
+export async function payInvoice(student: Page, code: string) {
+  await student.goto(routes.payments);
+  await expect(student.getByRole("heading", { name: /Tuition Fees, Lesson Pack/ })).toBeVisible();
+  const paid = student.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/payments/checkout",
+  );
+  await payButton(student, code).click();
+  expect((await paid).ok(), "the payment should be accepted").toBe(true);
+  await expect(payButton(student, code)).toHaveCount(0);
 }
 
 /** Opens the shell bell and returns its popup. The popup re-renders on each inbox poll. */
