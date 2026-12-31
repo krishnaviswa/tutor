@@ -67,7 +67,7 @@ npm run impact -- origin/main             # chains touched by a diff
 
 - `tests/setup/` signs each role in once through the real sign-in screens and saves `.auth/<role>.json` (gitignored).
 - `tests/chains/` one spec per chain. Cross-role specs open a separate browser per role.
-- `tests/layout/` opens every page route at 375, 768, 1280 px and reports overlap, clipping, horizontal scroll, and off-screen controls. `LAYOUT_STRICT=1` makes findings fail.
+- `tests/layout/` opens every page route at 375, 768, 1280 px and reports overlap, clipping, horizontal scroll, and off-screen controls. Any finding fails; `LAYOUT_STRICT=0` only reports.
 - `E2E_ROUTE_GUARD=1` fails the run if a page route was never opened (`/operator` is excluded).
 - `test-results/summary.md` is the per-chain summary. In GitHub Actions it is also the job summary.
 - `E2E_BROWSER_CHANNEL=chrome` runs on the installed Chrome when Playwright's own Chromium for this version is not downloaded. CI does not set it.
