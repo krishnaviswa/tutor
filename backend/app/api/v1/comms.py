@@ -95,6 +95,7 @@ def create_doubt(
     db.flush()
     note = f"Doubt opened: {body.body[:80]}"
     timeline.append(db, principal.workspace_id, st.id, "doubt_opened", note, principal.user_id)
+    notify.deliver_staff_in_app(db, principal.workspace_id, note, event_id=f"{row.id}:doubt.opened")
     notify.dispatch_after_timeline(db, ports, principal.workspace_id, note, _wa(db, principal.workspace_id))
     return {"id": row.id, "body": row.body, "status": row.status}
 

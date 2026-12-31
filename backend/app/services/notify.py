@@ -155,6 +155,12 @@ def _add_in_app(
     )
 
 
+def deliver_staff_in_app(db: Session, workspace_id: str, body: str, event_id: str | None = None) -> None:
+    """One line for teachers and one for the owner. Assistants, students and parents get none."""
+    _add_in_app(db, workspace_id, body, "teacher", None, event_id)
+    _add_in_app(db, workspace_id, body, "admin", None, event_id)
+
+
 def deliver_in_app(
     db: Session,
     workspace_id: str,
@@ -169,8 +175,7 @@ def deliver_in_app(
         if sid and sid not in seen:
             seen.add(sid)
             students.append(sid)
-    _add_in_app(db, workspace_id, body, "teacher", None, event_id)
-    _add_in_app(db, workspace_id, body, "admin", None, event_id)
+    deliver_staff_in_app(db, workspace_id, body, event_id)
     for sid in students:
         _add_in_app(db, workspace_id, body, "student", sid, event_id)
         _add_in_app(db, workspace_id, body, "parent", sid, event_id)
