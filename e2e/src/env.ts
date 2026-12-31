@@ -116,5 +116,13 @@ export const routes = {
   sessionPre: "/app/faculty/session-pre",
   liveTeacher: "/app/faculty/live-teacher",
   liveStudent: "/app/student/live-student",
+  wsetup: "/app/admin/wsetup",
+  branding: "/app/admin/branding",
+  templates: "/app/admin/template-gallery",
+  subscription: "/app/admin/subscription",
+  integrations: "/app/admin/integrations",
+  automation: "/app/admin/automation",
+  audit: "/app/admin/audit",
+  announce: "/app/faculty/announce",
   operator: "/operator",
 } as const;

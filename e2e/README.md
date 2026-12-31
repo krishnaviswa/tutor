@@ -58,7 +58,7 @@ npx playwright show-report playwright-report
 Chains are user workflows, listed with ids in `chain-map.json` (S = one role, X = across roles). The map also records the files each chain touches and any known product gap.
 
 ```powershell
-npm run test:chains                       # setup + every built chain
+npm run test:chains                       # setup + all 55 chains
 npm run test:layout                       # setup + layout check on every page route
 npx playwright test --project=chains --grep @X02
 npx playwright test --project=chains --grep "@role:parent"

@@ -90,7 +90,7 @@ export async function payInvoice(student: Page, code: string) {
 }
 
 /** A POST or PATCH sent with the page's own session, for set-up and for calls a screen does not offer. */
-export async function apiSend(page: Page, method: "post" | "patch", path: string, data: unknown) {
+export async function apiSend(page: Page, method: "post" | "patch" | "put", path: string, data: unknown) {
   return page.context().request[method](`${env.apiBase}${path}`, { headers: { "X-TutorOS-Cookie": "1" }, data });
 }
 
@@ -412,4 +412,40 @@ export async function askDoubt(student: Page, body: string) {
   await student.getByLabel("Your Question").fill(body);
   await student.getByRole("button", { name: "Send to Teacher Queue" }).click();
   await expect(student.getByText(body)).toBeVisible();
+}
+
+/**
+ * A class in a new cohort with the owner as its teacher. Handoff chains start here: the demo
+ * workspace's one teacher holds the faculty-admin grant, and that grant cannot pick a substitute.
+ */
+export async function ownerClass(owner: Page, title: string): Promise<string> {
+  const made = await apiSend(owner, "post", "/api/v1/cohorts", { name: title });
+  expect(made.ok(), "a new class should be accepted").toBe(true);
+  const cohort = ((await made.json()) as { id: string }).id;
+  for (let day = 3; day < 45; day += 1) {
+    for (const slot of SLOTS) {
+      const res = await apiSend(owner, "post", "/api/v1/sessions", {
+        cohort_id: cohort,
+        title,
+        starts_at: `${istDay(day)}T${slot}:00+05:30`,
+      });
+      if (res.ok()) return ((await res.json()) as SessionJson).id;
+      expect([400, 409], `unexpected refusal ${res.status()}`).toContain(res.status());
+    }
+  }
+  throw new Error("No free slot for the owner's class.");
+}
+
+/** Opens the Handoff picker on one upcoming class and returns the substitute list. */
+export async function openHandoff(page: Page, title: string) {
+  await page.goto(routes.sessions);
+  const row = page
+    .locator("div")
+    .filter({ has: page.getByRole("link", { name: title, exact: true }) })
+    .filter({ has: page.getByRole("button", { name: "Handoff", exact: true }) })
+    .last();
+  await row.getByRole("button", { name: "Handoff", exact: true }).click();
+  const picker = page.getByRole("combobox", { name: /^Substitute teacher/ });
+  await expect(picker).toBeVisible();
+  return picker;
 }
