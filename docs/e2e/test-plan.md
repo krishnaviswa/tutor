@@ -156,7 +156,7 @@ Workflow chains are listed in `e2e/chain-map.json`: 36 same-role (S01–S36) and
 |---|---|---|
 | `setup` | Signs each role in once through `student-login` / `staff-login` | Saves `e2e/.auth/<role>.json` (gitignored) |
 | `chains` | One test per chain id | Cross-role chains open one browser context per role. No retries. |
-| `layout` | Every page route at 375 / 768 / 1280 px | Horizontal scroll, overlapping controls or text, clipped text, controls off screen. Report-only unless `LAYOUT_STRICT=1`. `detector.spec.ts` proves the detector fails on a broken page. |
+| `layout` | Every page route at 375 / 768 / 1280 px | Horizontal scroll, overlapping controls or text, clipped text, controls off screen. Any finding fails; `LAYOUT_STRICT=0` only reports. `detector.spec.ts` proves the detector fails on a broken page. |
 | `chromium` | The smoke + flow suite above | Unchanged |
 
 Route guard: with `E2E_ROUTE_GUARD=1` (suite `all` or `layout-only`), every `frontend/app/**/page.tsx` route except `/operator` must be opened by some test, or the run fails.
