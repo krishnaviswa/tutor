@@ -30,9 +30,9 @@ on:
         type: string
         default: ""
       layout_strict:
-        description: "Fail a page on any layout finding (default: report only)"
+        description: "Fail a page on any layout finding (untick to report only)"
         type: boolean
-        default: false
+        default: true
       extra_args:
         description: "Extra Playwright arguments, for example --repeat-each=3"
         type: string

@@ -97,6 +97,8 @@ export const routes = {
   roster: "/app/admin/roster",
   payments: "/app/student/payments",
   billing: "/app/admin/billing",
+  payouts: "/app/admin/payouts",
+  cohortBuilder: "/app/faculty/cohort-builder",
   profile: "/app/faculty/profile",
   reports: "/app/faculty/reports",
   practicePlay: "/app/student/practice-play",

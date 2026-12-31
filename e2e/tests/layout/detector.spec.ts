@@ -51,7 +51,7 @@ test("@layout detector reports each defect kind on a broken page", async ({ page
   await page.setContent(BROKEN);
   // Keep strict mode out of this proof; the assertions below are the check.
   const strict = process.env.LAYOUT_STRICT;
-  delete process.env.LAYOUT_STRICT;
+  process.env.LAYOUT_STRICT = "0";
   try {
     const findings = await auditLayout(page, testInfo, "fixture-broken");
     const kinds = new Set(findings.map((f) => f.kind));
@@ -59,7 +59,8 @@ test("@layout detector reports each defect kind on a broken page", async ({ page
     const overlap = findings.find((f) => f.kind === "overlap");
     expect(`${overlap?.a} ${overlap?.b}`).toMatch(/First button.*Second button|Second button.*First button/);
   } finally {
-    if (strict !== undefined) process.env.LAYOUT_STRICT = strict;
+    if (strict === undefined) delete process.env.LAYOUT_STRICT;
+    else process.env.LAYOUT_STRICT = strict;
   }
   // These fixture findings are not product findings; drop them from the summary.
   testInfo.annotations.splice(0, testInfo.annotations.length, ...testInfo.annotations.filter((a) => a.type !== "layout"));
