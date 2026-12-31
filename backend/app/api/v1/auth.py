@@ -64,11 +64,10 @@ class MagicIn(BaseModel):
 
 
 def _commit_before_reply(db: Session) -> None:
-    """Commit now, not in get_db after the response.
+    """Commit inside the route, so sign-in does not rest on get_db's dependency scope.
 
-    FastAPI 0.118+ runs the code after `yield` once the response has gone out, so a client
-    that calls the next endpoint straight away (verify right after start, or any call with
-    the new token) can run before get_db's commit and miss the row.
+    A client calls the next endpoint straight away (verify right after start, or any call
+    with the new token). get_db with scope="function" also commits before the reply.
     """
     db.commit()
 
@@ -76,7 +75,7 @@ def _commit_before_reply(db: Session) -> None:
 @router.post("/auth/otp/start")
 def otp_start(
     body: OtpStartIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
 ):
     settings = get_settings()
@@ -89,7 +88,7 @@ def otp_start(
 
 
 @router.post("/auth/otp/verify")
-def otp_verify(body: OtpVerifyIn, request: Request, response: Response, db: Session = Depends(get_db)):
+def otp_verify(body: OtpVerifyIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function")):
     settings = get_settings()
     if body.code != settings.otp_code:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "bad otp")
@@ -107,7 +106,7 @@ def otp_verify(body: OtpVerifyIn, request: Request, response: Response, db: Sess
 
 
 @router.post("/auth/password")
-def password_login(body: PasswordIn, request: Request, response: Response, db: Session = Depends(get_db)):
+def password_login(body: PasswordIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function")):
     ident = (
         db.query(Identity)
         .filter(
@@ -132,7 +131,7 @@ def magic_link(
     body: MagicIn,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
 ):
     user = identity_user(db, "email", body.email)
@@ -151,7 +150,7 @@ def logout(response: Response):
 
 
 @router.get("/auth/me")
-def me(principal: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def me(principal: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     ws = db.get(Workspace, principal.workspace_id)
     return {
         "id": principal.user_id,

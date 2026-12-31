@@ -35,7 +35,7 @@ class TeacherProfileIn(BaseModel):
 
 @router.get("/profile")
 def get_profile(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student", "parent")),
 ):
     return profiles_svc.read_own(db, principal)
@@ -43,7 +43,7 @@ def get_profile(
 
 @router.post("/profile/step-up")
 def step_up(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
@@ -53,7 +53,7 @@ def step_up(
 @router.put("/profile")
 def put_profile(
     body: ProfileIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     return profiles_svc.save_own(
@@ -70,7 +70,7 @@ def put_profile(
 @router.get("/profiles/{user_id}/card")
 def person_card(
     user_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     card = profiles_svc.reduced_card(db, principal, user_id)
@@ -82,7 +82,7 @@ def person_card(
 def patch_teacher_profile(
     user_id: str,
     body: TeacherProfileIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return profiles_svc.admin_update_teacher(db, principal, user_id, body.model_dump())
@@ -91,7 +91,7 @@ def patch_teacher_profile(
 @router.delete("/profiles/{user_id}")
 def delete_teacher_profile(
     user_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return profiles_svc.admin_remove_teacher(db, principal, user_id)

@@ -4,14 +4,14 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.deps import current_principal, ports_dep, require_roles
 from app.db import get_db
-from app.models.tables import Announcement, Cohort, Doubt, Student, Workspace
+from app.models.tables import Announcement, Cohort, Doubt, Workspace
 from app.ports.mocks import MockPorts
 from app.services.auth import Principal
 from app.services import doubts as doubts_svc
 from app.services import messages as messages_svc
 from app.services import notify, timeline
 from app.services.internal_v2 import meta_of, put_meta, sla_hours
-from app.services.scope import student_for_principal
+from app.services.scope import active_cohort_ids, student_for_principal, students_in_audience
 
 router = APIRouter()
 
@@ -54,7 +54,7 @@ def _wa(db: Session, workspace_id: str) -> bool:
 
 @router.get("/doubts")
 def list_mine(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("student")),
 ):
     st = student_for_principal(db, principal)
@@ -80,7 +80,7 @@ def list_mine(
 @router.post("/doubts")
 def create_doubt(
     body: DoubtIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("student")),
 ):
@@ -95,13 +95,14 @@ def create_doubt(
     db.flush()
     note = f"Doubt opened: {body.body[:80]}"
     timeline.append(db, principal.workspace_id, st.id, "doubt_opened", note, principal.user_id)
+    notify.deliver_staff_in_app(db, principal.workspace_id, note, event_id=f"{row.id}:doubt.opened")
     notify.dispatch_after_timeline(db, ports, principal.workspace_id, note, _wa(db, principal.workspace_id))
     return {"id": row.id, "body": row.body, "status": row.status}
 
 
 @router.get("/doubts/queue")
 def doubt_queue(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     rows = db.query(Doubt).filter(Doubt.workspace_id == principal.workspace_id).all()
@@ -128,7 +129,7 @@ def doubt_queue(
 def patch_doubt(
     doubt_id: str,
     body: DoubtPatch,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
@@ -152,14 +153,14 @@ def patch_doubt(
 def doubt_notice(
     doubt_id: str,
     body: NoticeIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("student")),
 ):
     return doubts_svc.notice(db, principal, doubt_id, body.action)
 
 
 @router.get("/threads")
-def list_threads(db: Session = Depends(get_db), principal: Principal = Depends(current_principal)):
+def list_threads(db: Session = Depends(get_db, scope="function"), principal: Principal = Depends(current_principal)):
     return messages_svc.list_threads(db, principal)
 
 
@@ -167,7 +168,7 @@ def list_threads(db: Session = Depends(get_db), principal: Principal = Depends(c
 def post_message(
     thread_id: str,
     body: MessageIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(current_principal),
 ):
     return messages_svc.post_message(
@@ -183,10 +184,14 @@ def post_message(
 
 @router.get("/announcements")
 def list_announcements(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant", "student")),
 ):
     rows = db.query(Announcement).filter(Announcement.workspace_id == principal.workspace_id).all()
+    if principal.role == "student":
+        st = student_for_principal(db, principal)
+        own = active_cohort_ids(db, principal.workspace_id, st.id)
+        rows = [r for r in rows if not r.cohort_id or r.cohort_id in own]
     return [
         {
             "id": r.id,
@@ -203,7 +208,7 @@ def list_announcements(
 @router.post("/announcements")
 def create_announcement(
     body: AnnounceIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
@@ -226,8 +231,7 @@ def create_announcement(
     db.flush()
     put_meta(row, scheduled_at=body.scheduled_at, channels=body.channels or ["in_app"])
     note = f"Announcement: {row.title}"
-    students = db.query(Student).filter(Student.workspace_id == principal.workspace_id).all()
-    for st in students:
+    for st in students_in_audience(db, principal.workspace_id, row.cohort_id):
         timeline.append(db, principal.workspace_id, st.id, "announcement", note, principal.user_id)
     notify.dispatch_after_timeline(db, ports, principal.workspace_id, note, _wa(db, principal.workspace_id))
     return {"id": row.id, "title": row.title, "body": row.body, "scheduled_at": body.scheduled_at, "channels": body.channels or ["in_app"]}

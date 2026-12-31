@@ -19,7 +19,7 @@ class FeedbackIn(BaseModel):
 @router.post("/feedback")
 def send_feedback(
     body: FeedbackIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("student")),
 ):
     return feedback_svc.send_feedback(
@@ -34,7 +34,7 @@ def send_feedback(
 @router.get("/feedback")
 def list_feedback(
     teacher_user_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("student", "teacher", "owner", "assistant")),
 ):
     return feedback_svc.list_for_teacher(db, principal, teacher_user_id)

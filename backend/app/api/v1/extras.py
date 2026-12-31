@@ -97,7 +97,7 @@ class TemplateIn(BaseModel):
 
 
 @router.get("/notifications/prefs")
-def get_prefs(principal: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def get_prefs(principal: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     row = (
         db.query(NotificationPref)
         .filter(
@@ -117,7 +117,7 @@ def get_prefs(principal: Principal = Depends(current_principal), db: Session = D
 def put_prefs(
     body: PrefsIn,
     principal: Principal = Depends(current_principal),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ):
     merged = {**DEFAULT_PREFS, **(body.prefs or {})}
     if principal.role != "owner":
@@ -142,7 +142,7 @@ def put_prefs(
 
 @router.get("/notifications/inbox")
 def notifications_inbox(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(current_principal),
 ):
     return notify.inbox_for(db, principal)
@@ -150,7 +150,7 @@ def notifications_inbox(
 
 @router.get("/me/dashboard")
 def student_dash(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("student")),
 ):
     return student_dashboard(db, principal)
@@ -158,7 +158,7 @@ def student_dash(
 
 @router.get("/teacher/dashboard")
 def teacher_dash(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("teacher", "assistant", "owner")),
 ):
     return teacher_dashboard(db, principal)
@@ -166,7 +166,7 @@ def teacher_dash(
 
 @router.get("/reports")
 def reports(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "parent")),
 ):
     allowed: set[str] | None = None
@@ -177,7 +177,7 @@ def reports(
 
 @router.get("/reports/revenue")
 def reports_revenue(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     return billing.revenue_rollup(db, principal.workspace_id)
@@ -185,7 +185,7 @@ def reports_revenue(
 
 @router.post("/reports/export")
 def reports_export(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     students = db.query(Student).filter(Student.workspace_id == principal.workspace_id).all()
@@ -201,7 +201,7 @@ def reports_export(
 
 @router.get("/backlog")
 def list_backlog(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     rows = db.query(BacklogItem).filter(BacklogItem.workspace_id == principal.workspace_id).all()
@@ -222,7 +222,7 @@ def list_backlog(
 def book_backlog(
     item_id: str,
     body: BookIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     item = (
@@ -249,7 +249,7 @@ def book_backlog(
 
 @router.get("/plans")
 def list_plans(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     rows = db.query(Plan).filter(Plan.workspace_id == principal.workspace_id).all()
@@ -268,7 +268,7 @@ def list_plans(
 @router.post("/invoices")
 def create_invoice(
     body: InvoiceIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     st = db.query(Student).filter(Student.id == body.student_id, Student.workspace_id == principal.workspace_id).first()
@@ -313,7 +313,7 @@ def create_invoice(
 
 @router.get("/invoices/mine")
 def invoices_mine(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "parent", "student")),
 ):
     q = db.query(Invoice).filter(Invoice.workspace_id == principal.workspace_id)
@@ -331,7 +331,7 @@ def invoices_mine(
 @router.get("/invoices/{invoice_id}")
 def get_invoice(
     invoice_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "parent", "student")),
 ):
     row = billing.get_invoice(db, principal.workspace_id, invoice_id)
@@ -344,7 +344,7 @@ def get_invoice(
 @router.post("/invoices/hourly")
 def create_hourly_invoice(
     body: HourlyInvoiceIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     rows = billing.hourly_invoice(
@@ -361,7 +361,7 @@ def create_hourly_invoice(
 @router.post("/invoices/{invoice_id}/approve")
 def approve_invoice(
     invoice_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = billing.get_invoice(db, principal.workspace_id, invoice_id)
@@ -373,7 +373,7 @@ def approve_invoice(
 def refund_invoice(
     invoice_id: str,
     body: RefundIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = billing.get_invoice(db, principal.workspace_id, invoice_id)
@@ -385,7 +385,7 @@ def refund_invoice(
 def checkout(
     body: CheckoutIn,
     request: Request,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("student", "parent")),
 ):
@@ -408,7 +408,7 @@ def checkout(
 
 @router.get("/payouts")
 def list_payouts(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     rows = billing.sync_payouts(db, principal.workspace_id)
@@ -419,7 +419,7 @@ def list_payouts(
 def advance_payout(
     payout_id: str,
     body: PayoutAdvanceIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = billing.advance_payout(db, principal.workspace_id, principal.user_id, payout_id, body.status)
@@ -428,7 +428,7 @@ def advance_payout(
 
 @router.get("/audit")
 def list_audit(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     rows = (
@@ -446,7 +446,7 @@ def list_audit(
 
 @router.post("/data-export")
 def data_export(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     students = db.query(Student).filter(Student.workspace_id == principal.workspace_id).all()
@@ -464,7 +464,7 @@ def list_templates(principal: Principal = Depends(require_roles("owner"))):
 @router.post("/workspaces/current/template")
 def apply_template(
     body: TemplateIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     ws = db.get(Workspace, principal.workspace_id)
@@ -477,7 +477,7 @@ def apply_template(
 
 @router.get("/automation-rules")
 def list_rules(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     rows = db.query(AutomationRule).filter(AutomationRule.workspace_id == principal.workspace_id).all()
@@ -491,7 +491,7 @@ def list_rules(
 def patch_rule(
     rule_id: str,
     body: RulePatch,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     row = (
@@ -516,7 +516,7 @@ def patch_rule(
 
 @router.get("/integrations")
 def list_integrations(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner")),
 ):
     ws = db.get(Workspace, principal.workspace_id)
@@ -527,7 +527,7 @@ def list_integrations(
 @router.post("/integrations/{name}/connect")
 def connect_integration(
     name: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     ports: MockPorts = Depends(ports_dep),
     principal: Principal = Depends(require_roles("owner")),
 ):

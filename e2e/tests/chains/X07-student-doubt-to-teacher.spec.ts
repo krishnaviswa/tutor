@@ -3,13 +3,9 @@ import { askDoubt, NOTICE_TIMEOUT, openBell } from "../../src/chain-helpers";
 import { routes } from "../../src/env";
 
 /**
- * X07 — cross-role: student → teacher. KNOWN GAP (chain-map.json).
- * The student asks a doubt. The teacher is on their dashboard in another browser. Today the
- * doubt reaches the teacher only through role-level mock WhatsApp, which no screen reads
- * (backend/app/services/comms.py doubts; notify.dispatch_after_timeline). No in-app notice
- * is written, so the teacher's bell stays as it was and the last assertion fails. The test is
- * marked expected-to-fail; when the product writes the notice it flips to
- * "fail (gap closed? update chain-map)" in the job summary.
+ * X07 — cross-role: student → teacher.
+ * The student asks a doubt. The teacher is on their dashboard in another browser and, without
+ * a reload, their bell gains a notice for it (backend/app/api/v1/comms.py create_doubt).
  */
 chain("X07", async ({ asRole }) => {
   const teacher = await asRole("teacher");

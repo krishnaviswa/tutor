@@ -16,7 +16,7 @@ class UserIn(BaseModel):
 
 @router.get("/faculty-admin/me")
 def faculty_me(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher", "assistant")),
 ):
     return faculty_svc.me(db, principal)
@@ -25,7 +25,7 @@ def faculty_me(
 @router.post("/faculty-admin/grants")
 def grant(
     body: UserIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return faculty_svc.grant_faculty_admin(db, principal, body.user_id)
@@ -34,7 +34,7 @@ def grant(
 @router.post("/faculty-admin/succession")
 def succession(
     body: UserIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return faculty_svc.succession(db, principal, body.user_id)
@@ -43,7 +43,7 @@ def succession(
 @router.post("/faculty-admin/supervision")
 def supervision(
     body: UserIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return faculty_svc.supervise(db, principal, body.user_id)
@@ -51,7 +51,7 @@ def supervision(
 
 @router.get("/faculty-admin/supervision")
 def supervision_list(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return faculty_svc.list_supervised(db, principal)
@@ -59,7 +59,7 @@ def supervision_list(
 
 @router.get("/faculty-admin/directory")
 def directory(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return faculty_svc.directory(db, principal)
@@ -68,7 +68,7 @@ def directory(
 @router.post("/faculty-admin/contact-grants")
 def contact(
     body: UserIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return faculty_svc.grant_contact(db, principal, body.user_id)
@@ -77,7 +77,7 @@ def contact(
 @router.delete("/faculty-admin/contact-grants/{user_id}")
 def withhold_contact(
     user_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return faculty_svc.withhold_contact(db, principal, user_id)
@@ -85,7 +85,7 @@ def withhold_contact(
 
 @router.get("/faculty-admin/planning")
 def planning(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     principal: Principal = Depends(require_roles("owner", "teacher")),
 ):
     return faculty_svc.planning_attendance(db, principal)
