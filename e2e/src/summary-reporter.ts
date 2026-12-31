@@ -180,7 +180,7 @@ export default class SummaryReporter implements Reporter {
 
     out.push("### Layout findings");
     out.push("");
-    out.push(process.env.LAYOUT_STRICT === "1" ? "Mode: strict (findings fail the page)." : "Mode: report only (findings do not fail).");
+    out.push(process.env.LAYOUT_STRICT !== "0" ? "Mode: strict (findings fail the page)." : "Mode: report only (findings do not fail).");
     out.push("");
     if (!this.layout.length) out.push("None.");
     else {
