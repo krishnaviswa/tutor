@@ -111,6 +111,8 @@ export const routes = {
   analysis: "/app/faculty/analysis",
   assignIssue: "/app/faculty/assign-issue",
   assignGrade: "/app/faculty/assign-grade",
+  notifPrefs: "/app/student/notif-prefs",
+  messages: "/app/faculty/messages",
   sessionPre: "/app/faculty/session-pre",
   liveTeacher: "/app/faculty/live-teacher",
   liveStudent: "/app/student/live-student",

@@ -261,6 +261,55 @@ export async function gradeSubmission(teacher: Page, assignment: string, who: Re
   expect((await posted).ok(), "the grade should be accepted").toBe(true);
 }
 
+/** The on/off switch for one audience and channel on the Notifications screen. */
+export function prefSwitch(page: Page, who: string, channel: string) {
+  return page
+    .locator(".card")
+    .filter({ has: page.locator(".k", { hasText: new RegExp(`^${who}$`) }) })
+    .locator(".list__i")
+    .filter({ has: page.locator(".t", { hasText: new RegExp(`^${channel}$`) }) })
+    .getByRole("button");
+}
+
+/** Flips a switch and checks it stays flipped after a reload; returns the old label. */
+export async function flipSwitch(page: Page, who: string, channel: string): Promise<string> {
+  const button = prefSwitch(page, who, channel);
+  await expect(button).toBeVisible();
+  const was = await button.innerText();
+  const now = was === "on" ? "off" : "on";
+  await button.click();
+  await expect(button).toHaveText(now);
+  await page.reload();
+  await expect(button).toHaveText(now);
+  return was;
+}
+
+/** Saves the profile through its one-time code; a wrong code is tried first and refused. */
+export async function saveProfile(page: Page) {
+  const save = page.getByRole("button", { name: "Save profile" });
+  await save.click();
+  const code = page.getByRole("textbox", { name: "One-time code" });
+  await expect(code).toBeVisible();
+  const email = page.getByRole("textbox", { name: "Email code" });
+  if (await email.count()) await email.fill(env.otp);
+  await code.fill(env.otp === "000000" ? "111111" : "000000");
+  const refused = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/api/v1/profile");
+  await save.click();
+  expect((await refused).ok(), "a wrong code is refused").toBe(false);
+  await expect(page.getByText("Saved.", { exact: true })).toHaveCount(0);
+  await code.fill(env.otp);
+  await save.click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+}
+
+/** Accepts a parent invite code on the Parent link screen. */
+export async function acceptParentLink(parent: Page, token: string) {
+  await parent.goto(routes.parentLink);
+  await parent.getByText("Enter a different invite code").click();
+  await parent.getByRole("textbox", { name: /^Invite code/ }).fill(token);
+  await parent.getByRole("button", { name: "Accept & Link Child Account" }).click();
+}
+
 /** Puts one learner on a new class's roll, which starts empty (Pre-Class Setup does this). */
 export async function putOnRoll(teacher: Page, sessionId: string, learnerId: string) {
   const res = await apiSend(teacher, "patch", `/api/v1/sessions/${sessionId}`, { student_ids: [learnerId] });
