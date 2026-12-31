@@ -9,7 +9,7 @@ import type { FullResult, Reporter, TestCase, TestResult } from "@playwright/tes
  *
  * Labels:
  *  - pass / fail / skipped / flaky
- *  - known gap: chain has `knownGap` in chain-map.json (the test is marked test.fail)
+ *  - known gap: chain has `knownGap` in chain-map.json and failed after calling atGap()
  *  - pre-existing: failure listed in baseline.json
  *
  * Route guard (E2E_ROUTE_GUARD=1): every page file under frontend/app, minus the excluded
@@ -88,7 +88,7 @@ export default class SummaryReporter implements Reporter {
     else if (outcome === "flaky") label = "flaky";
     else if (outcome === "expected") label = ann("known-gap") ? "known gap" : "pass";
     else if (this.baseline[test.title] || (chainId && this.baseline[chainId])) label = "pre-existing";
-    else label = ann("known-gap") ? "fail (gap closed? update chain-map)" : "fail";
+    else label = ann("known-gap") && result.status === "passed" ? "fail (gap closed? update chain-map)" : "fail";
     const error = result.error?.message?.split("\n").find((l) => l.trim())?.slice(0, 200);
     const prior = this.rows.findIndex((r) => r.project === project && r.title === title);
     const row: Row = {
@@ -180,7 +180,7 @@ export default class SummaryReporter implements Reporter {
 
     out.push("### Layout findings");
     out.push("");
-    out.push(process.env.LAYOUT_STRICT === "1" ? "Mode: strict (findings fail the page)." : "Mode: report only (findings do not fail).");
+    out.push(process.env.LAYOUT_STRICT !== "0" ? "Mode: strict (findings fail the page)." : "Mode: report only (findings do not fail).");
     out.push("");
     if (!this.layout.length) out.push("None.");
     else {

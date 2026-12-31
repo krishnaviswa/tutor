@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect } from "./chains";
-import { env } from "./env";
+import { env, routes } from "./env";
 
 /** Shared steps for chain specs. Selectors follow the screens' own labels. */
 
@@ -23,6 +23,247 @@ export async function hasSessionCookie(page: Page): Promise<boolean> {
 /** A phone number no earlier run has used. */
 export function uniquePhone(): string {
   return `+9198${String(Date.now()).slice(-8)}`;
+}
+
+/** Rupee amount as the screens print it. */
+export function inr(rupees: number) {
+  return `₹${rupees.toLocaleString("en-IN")}`;
+}
+
+/** An amount no other invoice in the run is likely to share. */
+export function uniqueRupees(): number {
+  return 1000 + Math.floor(Math.random() * 8000);
+}
+
+export type Issued = { id: string; code: string; receipt: string; studentId: string };
+
+/** The owner issues a custom-amount invoice to the seeded learner from the Billing screen. */
+export async function issueInvoice(owner: Page, rupees: number): Promise<Issued> {
+  await owner.goto(routes.billing);
+  await expect(owner.getByRole("heading", { name: "Billing", exact: true })).toBeVisible();
+  await owner.getByRole("combobox", { name: /^Student\b/ }).selectOption({ label: env.studentDisplayName });
+  await owner.getByRole("checkbox", { name: /Automatically calculate/ }).uncheck();
+  await owner.getByRole("combobox", { name: /^Fee amount/ }).selectOption("custom");
+  await owner.getByRole("spinbutton", { name: /Custom amount/ }).fill(String(rupees));
+  const posted = owner.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/invoices",
+  );
+  await owner.getByRole("button", { name: "Issue invoice" }).click();
+  const res = await posted;
+  expect(res.ok(), "the invoice should be accepted").toBe(true);
+  const row = (await res.json()) as { id: string; student_id: string };
+  const tail = row.id.slice(-4).toUpperCase();
+  return { id: row.id, code: `INV-${tail}`, receipt: `RCT-${tail}`, studentId: row.student_id };
+}
+
+export type InvoiceState = {
+  status: string;
+  amount_cents: number;
+  events: { event_type: string; amount_cents: number }[];
+};
+
+/** The invoice as the API holds it, read with the page's own session. */
+export async function invoiceState(page: Page, id: string): Promise<InvoiceState> {
+  const res = await page.context().request.get(`${env.apiBase}/api/v1/invoices/${id}`);
+  expect(res.ok(), `invoice ${id} should be readable, got ${res.status()}`).toBe(true);
+  return (await res.json()) as InvoiceState;
+}
+
+/** The Pay button for one invoice, whether it is the "due" card or a later row. */
+export function payButton(page: Page, code: string) {
+  return page
+    .locator(".list__i, .card:not(:has(.list__i))")
+    .filter({ hasText: code })
+    .getByRole("button", { name: /^Pay / });
+}
+
+/** The learner opens Payments and pays one invoice; returns once the checkout is accepted. */
+export async function payInvoice(student: Page, code: string) {
+  await student.goto(routes.payments);
+  await expect(student.getByRole("heading", { name: /Tuition Fees, Lesson Pack/ })).toBeVisible();
+  const paid = student.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/payments/checkout",
+  );
+  await payButton(student, code).click();
+  expect((await paid).ok(), "the payment should be accepted").toBe(true);
+  await expect(payButton(student, code)).toHaveCount(0);
+}
+
+/** A POST or PATCH sent with the page's own session, for set-up and for calls a screen does not offer. */
+export async function apiSend(page: Page, method: "post" | "patch", path: string, data: unknown) {
+  return page.context().request[method](`${env.apiBase}${path}`, { headers: { "X-TutorOS-Cookie": "1" }, data });
+}
+
+export async function apiGet(page: Page, path: string) {
+  return page.context().request.get(`${env.apiBase}${path}`);
+}
+
+/** The learner's own student id. */
+export async function studentId(student: Page): Promise<string> {
+  const res = await apiGet(student, "/api/v1/me/dashboard");
+  expect(res.ok(), "the student dashboard should load").toBe(true);
+  return ((await res.json()) as { student_id: string }).student_id;
+}
+
+/** A class the learner is in, and a new empty class they are not in. */
+export async function classesFor(teacher: Page, learnerId: string, otherName: string) {
+  const list = await apiGet(teacher, "/api/v1/cohorts");
+  const rows = (await list.json()) as { id: string; name: string; student_ids: string[] }[];
+  const own = rows.find((c) => c.student_ids.includes(learnerId));
+  expect(own, "the seeded learner should be in a class").toBeTruthy();
+  const made = await apiSend(teacher, "post", "/api/v1/cohorts", { name: otherName });
+  expect(made.ok(), "a new class should be accepted").toBe(true);
+  return { own: own!, other: (await made.json()) as { id: string; name: string } };
+}
+
+/** The teacher's week grid, `weeks` weeks from this one. */
+export async function openWeek(teacher: Page, weeks: number) {
+  await teacher.goto(routes.schedule);
+  await expect(teacher.getByRole("heading", { name: "This week" })).toBeVisible();
+  for (let i = 0; i < weeks; i += 1) await teacher.getByRole("button", { name: "next week ›" }).click();
+}
+
+/** The week grid's block for one session title, with its Reschedule and Cancel buttons. */
+export function sessionRow(teacher: Page, title: string) {
+  const link = teacher.getByRole("link", { name: new RegExp(escapeRe(title)) });
+  return teacher.locator("div").filter({ has: link }).filter({ has: teacher.getByRole("button", { name: "Cancel" }) }).last();
+}
+
+/** Morning slots, clear of the 1-on-1 windows other chains book into. */
+export const CLASS_SLOTS = ["07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00"];
+
+/** Creates a class session on the week that is open, trying slots until one is free. */
+export async function createClassSession(teacher: Page, title: string, cohortId: string): Promise<string> {
+  await teacher.getByRole("button", { name: "+ New session" }).click();
+  await teacher.getByRole("textbox", { name: "Title", exact: true }).fill(title);
+  await teacher.getByRole("combobox", { name: /^Cohort\b/ }).selectOption(cohortId);
+  const day = teacher.getByLabel("Day of week");
+  const values = await day.locator("option").evaluateAll((nodes) => nodes.map((n) => (n as HTMLOptionElement).value));
+  for (const value of values) {
+    for (const slot of CLASS_SLOTS) {
+      await day.selectOption(value);
+      await teacher.getByLabel("15-min time slot (IST)").selectOption(slot);
+      const posted = teacher.waitForResponse(
+        (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/sessions",
+      );
+      await teacher.getByRole("button", { name: "Create session" }).click();
+      const res = await posted;
+      if (res.ok()) {
+        await expect(teacher.getByRole("link", { name: new RegExp(escapeRe(title)) })).toBeVisible();
+        return ((await res.json()) as { id: string }).id;
+      }
+      expect(res.status(), "a class may only be refused for a clash").toBe(409);
+    }
+  }
+  throw new Error("No free class slot on that week.");
+}
+
+/** Moves a class (and optionally renames it) to the first free slot on its day; returns the slot. */
+export async function moveSession(teacher: Page, title: string, newTitle?: string): Promise<string> {
+  await sessionRow(teacher, title).getByRole("button", { name: "Reschedule" }).click();
+  await expect(teacher.getByRole("heading", { name: "Reschedule" })).toBeVisible();
+  if (newTitle) await teacher.getByRole("textbox", { name: "Title", exact: true }).fill(newTitle);
+  for (const slot of ["15:00", "20:00", "21:00", "14:30", "13:30", "12:30", "11:30"]) {
+    await teacher.getByLabel("15-min time slot (IST)").selectOption(slot);
+    const patched = teacher.waitForResponse(
+      (r) => r.request().method() === "PATCH" && new URL(r.url()).pathname.startsWith("/api/v1/sessions/"),
+    );
+    await teacher.getByRole("button", { name: "Save time" }).click();
+    const res = await patched;
+    if (res.ok()) return slot;
+    expect(res.status(), "a move may only be refused for a clash").toBe(409);
+  }
+  throw new Error("No free slot to move the class to.");
+}
+
+export type SessionJson = {
+  id: string;
+  title: string;
+  status: string;
+  starts_at: string;
+  cohort_id: string | null;
+  student_id: string | null;
+  teacher_user_id: string;
+};
+
+/** A `YYYY-MM-DD` `days` after today, as India sees it. */
+export function istDay(days: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + days * 86_400_000));
+}
+
+/** `Mon`…`Sun` for a `YYYY-MM-DD`. */
+export function weekdayOf(ymd: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }).format(new Date(`${ymd}T12:00:00Z`));
+}
+
+/** The learner books their own 1-on-1 (no screen offers this), about `daysAhead` days out. */
+export async function bookOwnSession(student: Page, title: string, daysAhead: number): Promise<SessionJson> {
+  const me = await studentId(student);
+  for (let day = daysAhead; day < daysAhead + 14; day += 1) {
+    const ymd = istDay(day);
+    if (!WEEKDAYS.test(weekdayOf(ymd))) continue;
+    for (const slot of SLOTS) {
+      const res = await apiSend(student, "post", "/api/v1/sessions", {
+        student_id: me,
+        title,
+        starts_at: `${ymd}T${slot}:00+05:30`,
+        book: true,
+      });
+      if (res.ok()) return (await res.json()) as SessionJson;
+      expect([400, 409], `unexpected booking refusal ${res.status()}`).toContain(res.status());
+    }
+  }
+  throw new Error("No free 1-on-1 slot to book.");
+}
+
+/** The student-dashboard "Cannot attend" step that both S12 and X04 cannot complete yet. */
+export async function declineFromDashboard(student: Page) {
+  await student.goto(routes.studentDash);
+  await expect(student.getByRole("heading", { name: /^Hi,/ })).toBeVisible();
+  await student.getByRole("button", { name: "Cannot attend (unwell)" }).click();
+  await expect(student.getByText("Marked as unwell."), "the student should be able to decline from their home screen").toBeVisible();
+}
+
+/** Puts one learner on a new class's roll, which starts empty (Pre-Class Setup does this). */
+export async function putOnRoll(teacher: Page, sessionId: string, learnerId: string) {
+  const res = await apiSend(teacher, "patch", `/api/v1/sessions/${sessionId}`, { student_ids: [learnerId] });
+  expect(res.ok(), "the teacher should be able to choose who is in the class").toBe(true);
+}
+
+/** Ink pixels on the class whiteboard, as this person's screen shows it. */
+export function inkOn(page: Page): Promise<number> {
+  return page.getByLabel("Class whiteboard").evaluate((node) => {
+    const canvas = node as HTMLCanvasElement;
+    if (!canvas.width || !canvas.height) return 0;
+    const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let painted = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) painted += 1;
+    return painted;
+  });
+}
+
+/** Draws one pen line across the whiteboard and saves it. */
+export async function drawAndSave(teacher: Page) {
+  const board = teacher.getByLabel("Class whiteboard");
+  await board.scrollIntoViewIfNeeded();
+  const box = (await board.boundingBox())!;
+  await teacher.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3);
+  await teacher.mouse.down();
+  await teacher.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6, { steps: 12 });
+  await teacher.mouse.up();
+  await teacher.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(teacher.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+}
+
+/** Marks the learner attended and the teacher present on the Record screen, and saves. */
+export async function saveClassRecord(teacher: Page, sessionId: string, notes: string) {
+  await teacher.goto(`${routes.record}?session=${sessionId}`);
+  const learner = teacher.locator(".list__i").filter({ hasText: env.studentDisplayName });
+  await learner.getByRole("button", { name: "Attended", exact: true }).click();
+  await teacher.locator(".list__i").filter({ hasText: "Lead Teacher" }).getByRole("button", { name: "Present" }).click();
+  await teacher.getByRole("textbox", { name: /^Class Summary/ }).fill(notes);
+  await teacher.getByRole("button", { name: "Save Class Record" }).click();
+  await expect(teacher.getByText(/^Saved · Published to [1-9]\d* student feeds?$/)).toBeVisible();
 }
 
 /** Opens the shell bell and returns its popup. The popup re-renders on each inbox poll. */
