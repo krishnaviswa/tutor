@@ -1,5 +1,5 @@
 import { chain, expect, RUN_ID } from "../../src/chains";
-import { apiGet, classesFor, createClassSession, moveSession, NOTICE_TIMEOUT, openBell, openWeek, studentId, type SessionJson } from "../../src/chain-helpers";
+import { apiGet, apiSend, classesFor, createClassSession, moveSession, NOTICE_TIMEOUT, openBell, openWeek, studentId, type SessionJson } from "../../src/chain-helpers";
 import { routes } from "../../src/env";
 
 /**
@@ -11,7 +11,8 @@ chain("X05", async ({ asRole, atGap }) => {
   const title = `E2E X05 ${RUN_ID}`;
   const student = await asRole("student");
   const teacher = await asRole("teacher");
-  const { own } = await classesFor(teacher, await studentId(student), `E2E X05 class ${RUN_ID}`);
+  const learner = await studentId(student);
+  const { own } = await classesFor(teacher, learner, `E2E X05 class ${RUN_ID}`);
 
   await student.goto(routes.studentDash);
   await expect(student.getByRole("heading", { name: /^Hi,/ })).toBeVisible();
@@ -19,6 +20,8 @@ chain("X05", async ({ asRole, atGap }) => {
 
   await openWeek(teacher, 4);
   const id = await createClassSession(teacher, title, own.id);
+  // A new class starts with an empty roll; without the learner on it there is nobody to tell.
+  expect((await apiSend(teacher, "patch", `/api/v1/sessions/${id}`, { student_ids: [learner] })).ok()).toBe(true);
   const seen = async () =>
     ((await (await apiGet(student, "/api/v1/sessions")).json()) as SessionJson[]).find((s) => s.id === id);
   const created = await seen();
